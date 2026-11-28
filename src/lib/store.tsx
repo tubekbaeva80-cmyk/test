@@ -1,10 +1,11 @@
 "use client";
 
 /**
- * Моковое хранилище прототипа. Каждое действие здесь — будущая RPC-функция
- * Supabase (см. SPEC.md §6): баланс и транзакция меняются вместе.
+ * Хранилище приложения. Данные живут в localStorage этого браузера:
+ * переживают перезагрузку, но не синхронизируются между устройствами.
+ * Каждое действие меняет баланс и транзакцию вместе (как RPC в SPEC.md §6).
  */
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { tenge } from "./format";
 import {
   initialAllowances,
@@ -30,9 +31,39 @@ interface Viewer {
 
 type Result = { ok: true } | { ok: false; error: string };
 
-let seq = 1000;
-const id = (p: string) => `${p}${++seq}`;
+// Уникальные id, чтобы новые записи не совпали с сохранёнными после перезагрузки
+const id = (p: string) => `${p}-${crypto.randomUUID()}`;
 const now = () => new Date().toISOString();
+
+const STORAGE_KEY = "family-budget:v1";
+
+function initialData(): Data {
+  return {
+    members: initialMembers,
+    transactions: initialTransactions,
+    goals: initialGoals,
+    tasks: initialTasks,
+    allowances: initialAllowances,
+  };
+}
+
+interface Saved {
+  data: Data;
+  viewer: Viewer;
+}
+
+/** Читает сохранённое состояние; при любой ошибке — null (тогда стартуем с демо-семьи) */
+function loadSaved(): Saved | null {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Saved;
+    if (!Array.isArray(parsed?.data?.members) || !parsed.data.members.length || !parsed.viewer) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
 function newTx(t: Omit<Transaction, "id" | "createdAt">): Transaction {
   return { id: id("t"), createdAt: now(), ...t };
@@ -56,14 +87,10 @@ function addToGoal(goals: Goal[], goalId: string, delta: number, interest = 0): 
 }
 
 function useStoreValue() {
-  const [data, setData] = useState<Data>({
-    members: initialMembers,
-    transactions: initialTransactions,
-    goals: initialGoals,
-    tasks: initialTasks,
-    allowances: initialAllowances,
-  });
-  const [viewer, setViewer] = useState<Viewer>({ role: "parent", memberId: "p1" });
+  // Приложение рендерится только в браузере (ssr: false), поэтому localStorage доступен сразу
+  const [saved] = useState(loadSaved);
+  const [data, setData] = useState<Data>(() => saved?.data ?? initialData());
+  const [viewer, setViewer] = useState<Viewer>(() => saved?.viewer ?? { role: "parent", memberId: "p1" });
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -72,6 +99,21 @@ function useStoreValue() {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 2600);
   }, []);
+
+  // Сохраняем после каждого изменения
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ data, viewer } satisfies Saved));
+    } catch {
+      /* приватный режим или переполнено хранилище — работаем без сохранения */
+    }
+  }, [data, viewer]);
+
+  function resetDemo() {
+    setData(initialData());
+    setViewer({ role: "parent", memberId: "p1" });
+    notify("Данные сброшены к демо-семье");
+  }
 
   const parentId = viewer.role === "parent" ? viewer.memberId : "p1";
   const nameOf = (memberId: string) => data.members.find((m) => m.id === memberId)?.name ?? "";
@@ -259,6 +301,7 @@ function useStoreValue() {
     addChildExpense,
     depositToGoal,
     createGoal,
+    resetDemo,
   };
 }
 

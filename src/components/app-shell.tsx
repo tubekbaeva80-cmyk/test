@@ -42,10 +42,10 @@ export function AppShell() {
 
   return (
     <div className={cn("min-h-dvh", isChild ? "bg-violet-50" : "bg-neutral-50")}>
-      {/* Переключатель роли — только для прототипа */}
+      {/* Переключатель «кто сейчас пользуется» — без входа и паролей, данные общие для этого браузера */}
       <div className="sticky top-0 z-30 border-b bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-md items-center gap-2 overflow-x-auto px-4 py-2 text-sm">
-          <span className="shrink-0 text-xs font-medium tracking-wide text-neutral-400 uppercase">Демо:</span>
+          <span className="shrink-0 text-xs font-medium tracking-wide text-neutral-400 uppercase">Кто:</span>
           {[...parents.slice(0, 1), ...children].map((m) => {
             const active = viewer.memberId === m.id;
             return (

@@ -485,6 +485,7 @@ export function ParentAllowances() {
 // ---------------- История ----------------
 
 export function ParentHistory() {
+  const { resetDemo } = useStore();
   const familyTx = useFamilyTransactions();
   const [filter, setFilter] = useState<"all" | TxType>("all");
   const shown = familyTx.filter((t) => filter === "all" || t.type === filter);
@@ -515,6 +516,18 @@ export function ParentHistory() {
           )}
         </CardContent>
       </Card>
+      <div className="grid grid-cols-1 gap-2 rounded-xl border border-dashed p-4 text-sm text-neutral-600">
+        <p>Данные хранятся в этом браузере: они не пропадают при перезагрузке, но не видны на других телефонах.</p>
+        <Button
+          variant="outline"
+          className="h-10"
+          onClick={() => {
+            if (window.confirm("Удалить все изменения и вернуть демо-семью? Это нельзя отменить.")) resetDemo();
+          }}
+        >
+          Сбросить данные
+        </Button>
+      </div>
     </div>
   );
 }
